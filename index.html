@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trenni plaan</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar: Current Garmin State & Controls -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-title">
+          <span class="brand-dot"></span>
+          <h1>Trenni plaan</h1>
+        </div>
+      </div>
+
+      <div class="baseline-controls">
+        <label class="metric-input">
+          <span>Acute</span>
+          <input type="number" id="input-acute" min="0" max="5000" step="1" value="700" />
+        </label>
+        <label class="metric-input">
+          <span>Chronic</span>
+          <input type="number" id="input-chronic" min="1" max="5000" step="1" value="500" />
+        </label>
+        <div class="current-ratio-box">
+          <span class="label">Praegu</span>
+          <span id="current-ratio-badge" class="ratio-pill">1.40</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="btn-garmin-sync" class="btn btn-secondary" title="Lae värske seis Garminist">
+          <span class="icon">↻</span>
+          <span class="btn-text">Garmin</span>
+        </button>
+        <button type="button" id="btn-export-all" class="btn btn-secondary" title="Ekspordi plaan kalendrisse (.ics)">
+          <span class="icon">📅</span>
+          <span class="btn-text">.ics</span>
+        </button>
+        <button type="button" id="btn-reset-unlocked" class="btn btn-ghost" title="Nulli lukustamata päevad">
+          Nulli
+        </button>
+        <button type="button" id="btn-settings" class="btn btn-icon" aria-label="Seaded" title="Seaded ja trennid">
+          ⚙
+        </button>
+      </div>
+    </header>
+
+    <!-- Sticky Chart Section -->
+    <section class="chart-section" aria-label="Koormuse prognoosi graafik">
+      <div class="chart-header">
+        <div class="chart-title-row">
+          <span class="chart-title">Prognoos</span>
+          <span id="chart-hover-info" class="chart-hover-info"></span>
+        </div>
+      </div>
+
+      <div class="chart-container" id="chart-container">
+        <svg id="load-chart" preserveAspectRatio="none"></svg>
+      </div>
+
+      <div class="chart-legend" id="chart-legend">
+        <span class="legend-item"><i class="dot zone-low"></i> &lt;0.8 Alakoormus</span>
+        <span class="legend-item"><i class="dot zone-opt"></i> 0.8–1.3 Optimaalne</span>
+        <span class="legend-item"><i class="dot zone-high"></i> 1.3–1.5 Kõrge</span>
+        <span class="legend-item"><i class="dot zone-over"></i> &gt;1.5 Ülekoormus</span>
+        <span class="legend-item"><i class="dash-chronic"></i> Chronic trend</span>
+      </div>
+    </section>
+
+    <!-- Days Grid (Columns on Desktop, Compact Rows on Mobile) -->
+    <main class="planner-grid" id="planner-grid" aria-label="Päevade plaan"></main>
+  </div>
+
+  <!-- Workout Picker Popover -->
+  <div id="workout-popover" class="popover hidden" role="dialog" aria-label="Lisa trenn">
+    <div class="popover-header">
+      <span>Vali trenn</span>
+      <button type="button" id="popover-close" class="btn-close" aria-label="Sulge">×</button>
+    </div>
+    <div id="popover-presets" class="popover-presets"></div>
+    <div class="popover-custom">
+      <input type="text" id="custom-workout-name" placeholder="Nimi (valikuline)" />
+      <div class="popover-custom-row">
+        <input type="number" id="custom-workout-load" min="1" max="1000" placeholder="Load" />
+        <button type="button" id="btn-add-custom" class="btn btn-primary">Lisa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="settings-title">Seaded ja trennid</h2>
+        <button type="button" class="btn-close" data-close-modal="settings-modal" aria-label="Sulge">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-group">
+          <h3>Minu trennide presetid</h3>
+          <p class="muted">Lisa oma tüüpilised trennid, et saaksid neid ühe klõpsuga päevadele lisada.</p>
+          <div id="presets-list" class="presets-list"></div>
+          <div class="add-preset-row">
+            <input type="text" id="new-preset-name" placeholder="Nt Padel" />
+            <input type="number" id="new-preset-load" min="1" max="1000" placeholder="Load (nt 95)" />
+            <button type="button" id="btn-add-preset" class="btn btn-primary">Lisa</button>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h3>Mudeli kalibreerimine</h3>
+          <p class="muted">Kalibreeritud 60p Garmini andmete põhjal: Acute = Acute × 0.842 + Load, Chronic = Chronic × 0.965 + 0.20 × Load.</p>
+          <div class="calibration-grid">
+            <label>
+              <span>Acute säilivus</span>
+              <input type="number" id="setting-acute-decay" min="0.5" max="0.98" step="0.005" />
+            </label>
+            <label>
+              <span>Chronic kaal</span>
+              <input type="number" id="setting-chronic-weight" min="0.05" max="0.5" step="0.01" />
+            </label>
+            <label>
+              <span>Max siht-ratio</span>
+              <input type="number" id="setting-target-ratio" min="1.0" max="1.6" step="0.05" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Garmin Sync Preview Modal -->
+  <div id="garmin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="garmin-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="garmin-title">Lae seis Garminist</h2>
+        <button type="button" class="btn-close" data-close-modal="garmin-modal" aria-label="Sulge">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">
+          Prototüübis käib Garmini sünkroonimine veel käsitsi. Tulevikus saab siit ühendada Garmini / Intervals.icu konto, mis toob alla värske Acute/Chronic seisu ja viimase 5 trenni keskmised.
+        </p>
+        <div class="settings-group">
+          <h3>Kiired test-stsenaariumid</h3>
+          <div class="scenario-buttons">
+            <button type="button" class="btn btn-secondary scenario-btn" data-acute="700" data-chronic="500">
+              Kõrge seis (700 / 500 → 1.40)
+            </button>
+            <button type="button" class="btn btn-secondary scenario-btn" data-acute="520" data-chronic="500">
+              Optimaalne seis (520 / 500 → 1.04)
+            </button>
+            <button type="button" class="btn btn-secondary scenario-btn" data-acute="360" data-chronic="500">
+              Puhanud seis (360 / 500 → 0.72)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
